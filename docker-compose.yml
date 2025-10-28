@@ -1,0 +1,94 @@
+services:
+  # Backends (reutilizados del lab anterior)
+  web1:
+    build: 
+      context: ./backends/web1
+    container_name: web1
+    restart: unless-stopped
+    networks:
+      - ha-net
+
+  web2:
+    build: 
+      context: ./backends/web2
+    container_name: web2
+    restart: unless-stopped
+    networks:
+      - ha-net
+
+  web3:
+    build: 
+      context: ./backends/web3
+    container_name: web3
+    restart: unless-stopped
+    networks:
+      - ha-net
+
+  # HAProxy Primario (active)
+  haproxy-master:
+    image: haproxy:alpine
+    container_name: haproxy-master
+    volumes:
+      - ./conf/haproxy.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro
+    depends_on:
+      - web1
+      - web2
+      - web3
+    networks:
+      - ha-net
+    restart: unless-stopped
+
+  # HAProxy Backup (passive)
+  haproxy-backup:
+    image: haproxy:alpine
+    container_name: haproxy-backup
+    volumes:
+      - ./conf/haproxy.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro
+    depends_on:
+      - web1
+      - web2
+      - web3
+    networks:
+      - ha-net
+    restart: unless-stopped
+
+  # Keepalived Master (maneja VIP para haproxy-master)
+  keepalived-master:
+    build:
+      context: .
+      dockerfile: KeepalivedDockerfile  # Ver abajo
+    container_name: keepalived-master
+    cap_add:
+      - NET_ADMIN
+      - NET_RAW
+      - SYS_MODULE
+    volumes:
+      - ./conf/keepalived_master.conf:/etc/keepalived/keepalived.conf:ro
+    networks:
+      - ha-net
+    restart: unless-stopped
+    command: keepalived -D -n -l -f /etc/keepalived/keepalived.conf
+
+  # Keepalived Backup (para haproxy-backup)
+  keepalived-backup:
+    build:
+      context: .
+      dockerfile: KeepalivedDockerfile
+    container_name: keepalived-backup
+    cap_add:
+      - NET_ADMIN
+      - NET_RAW
+      - SYS_MODULE
+    volumes:
+      - ./conf/keepalived_backup.conf:/etc/keepalived/keepalived.conf:ro
+    networks:
+      - ha-net
+    restart: unless-stopped
+    command: keepalived -D -n -l -f /etc/keepalived/keepalived.conf
+
+networks:
+  ha-net:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.28.0.0/24  # Red para VIP (172.28.0.100)

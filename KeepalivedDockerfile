@@ -1,0 +1,14 @@
+FROM alpine:latest
+
+RUN apk add --no-cache keepalived bash iproute2
+
+# Placeholders para scripts notify (vacíos por simplicidad)
+RUN echo '#!/bin/bash' > /etc/keepalived/master.sh && \
+    echo 'echo "Became master"' >> /etc/keepalived/master.sh && \
+    echo '#!/bin/bash' > /etc/keepalived/backup.sh && \
+    echo 'echo "Became backup"' >> /etc/keepalived/backup.sh && \
+    echo '#!/bin/bash' > /etc/keepalived/fault.sh && \
+    echo 'echo "Fault occurred"' >> /etc/keepalived/fault.sh && \
+    chmod +x /etc/keepalived/*.sh
+
+CMD ["keepalived"]
